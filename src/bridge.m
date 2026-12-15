@@ -1,0 +1,96 @@
+#import <GameController/GameController.h>
+#import <objc/runtime.h>
+#include "report.h"
+#import "profile.h"
+
+extern CFTypeRef IOHIDManagerCreate(CFAllocatorRef,uint32_t);
+extern void IOHIDManagerSetDeviceMatching(CFTypeRef,CFDictionaryRef);
+extern void IOHIDManagerScheduleWithRunLoop(CFTypeRef,CFRunLoopRef,CFStringRef);
+extern int32_t IOHIDManagerOpen(CFTypeRef,uint32_t);
+extern CFTypeRef IOHIDDeviceGetProperty(CFTypeRef,CFStringRef);
+typedef void (*Match)(void *,int32_t,void *,CFTypeRef);
+extern void IOHIDManagerRegisterDeviceMatchingCallback(CFTypeRef,Match,void *);
+extern void IOHIDManagerRegisterDeviceRemovalCallback(CFTypeRef,Match,void *);
+typedef void (*Report)(void *,int32_t,void *,uint32_t,uint32_t,uint8_t *,CFIndex);
+extern void IOHIDDeviceRegisterInputReportCallback(CFTypeRef,uint8_t *,CFIndex,Report,void *);
+
+@interface U2Controller : GCController
+@property(nonatomic,strong) U2Profile *profile;
+@property(nonatomic) GCControllerPlayerIndex seat;
+@property(nonatomic,copy) void (^pauseBlock)(GCController *);
+@end
+@implementation U2Controller
+- (NSString *)vendorName { return @"8BitDo Ultimate 2 Wireless"; }
+- (BOOL)isAttachedToDevice { return NO; }
+- (GCControllerPlayerIndex)playerIndex { return self.seat; }
+- (void)setPlayerIndex:(GCControllerPlayerIndex)i { self.seat=i; }
+- (GCExtendedGamepad *)extendedGamepad { return (id)self.profile; }
+- (GCGamepad *)gamepad { return nil; }
+- (GCMotion *)motion { return nil; }
+- (GCMicroGamepad *)microGamepad { return nil; }
+- (void)setControllerPausedHandler:(void (^)(GCController *))block { self.pauseBlock=block; }
+- (void (^)(GCController *))controllerPausedHandler { return self.pauseBlock; }
+@end
+
+static CFTypeRef manager, device;
+static U2Controller *pad;
+static uint8_t input[1024], last[11];
+static NSArray *(*original)(id,SEL);
+static NSArray *controllers(id cls, SEL cmd) {
+    NSArray *native=original(cls,cmd) ?: @[];
+    @synchronized([U2Controller class]) {
+        return pad ? [native arrayByAddingObject:pad] : native;
+    }
+}
+static void receive(void *ctx,int32_t err,void *sender,uint32_t type,uint32_t rid,uint8_t *b,CFIndex n) {
+    PadState s;
+    if (err || type || ctx!=device || rid!=1 || !decodePad(b,n,&s)) return;
+    if (pad && !memcmp(last,b,sizeof last)) return;
+    BOOL pause=(b[9]&8) && !(last[9]&8);
+    memcpy(last,b,sizeof last);
+    @autoreleasepool {
+        if (!pad) {
+            U2Controller *c=[U2Controller new];
+            c.seat=GCControllerPlayerIndexUnset;
+            c.profile=[U2Profile new]; c.profile.controller=c; [c.profile apply:s];
+            if (!c.profile) return;
+            @synchronized([U2Controller class]) { pad=c; }
+            NSLog(@"U2Bridge connected %@",c.vendorName);
+            [[NSNotificationCenter defaultCenter] postNotificationName:GCControllerDidConnectNotification object:c];
+        } else [pad.profile apply:s];
+        if (pause && pad.pauseBlock) pad.pauseBlock(pad);
+    }
+}
+static void attached(void *ctx,int32_t err,void *sender,CFTypeRef d) {
+    if (err || device) return;
+    NSString *name=(__bridge id)IOHIDDeviceGetProperty(d,CFSTR("Product"));
+    if (![name isEqual:@"8BitDo Ultimate 2 Wireless"]) return;
+    device=CFRetain(d);
+    memset(last,0,sizeof last);
+    IOHIDDeviceRegisterInputReportCallback(d,input,sizeof input,receive,(void *)device);
+}
+static void removed(void *ctx,int32_t err,void *sender,CFTypeRef d) {
+    if (d!=device) return;
+    U2Controller *old=pad;
+    @synchronized([U2Controller class]) { pad=nil; }
+    CFRelease(device); device=NULL;
+    if (old) [[NSNotificationCenter defaultCenter] postNotificationName:GCControllerDidDisconnectNotification object:old];
+}
+__attribute__((constructor)) static void startBridge(void) {
+    @autoreleasepool {
+        Method method=class_getClassMethod([GCController class],@selector(controllers));
+        if (!method) return;
+        original=(void *)method_getImplementation(method);
+        method_setImplementation(method,(IMP)controllers);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            manager=IOHIDManagerCreate(NULL,0);
+            if (!manager) return;
+            NSDictionary *filter=@{@"VendorID":@0x2dc8,@"ProductID":@0x6012,@"DeviceUsagePage":@1,@"DeviceUsage":@5};
+            IOHIDManagerSetDeviceMatching(manager,(__bridge CFDictionaryRef)filter);
+            IOHIDManagerRegisterDeviceMatchingCallback(manager,attached,NULL);
+            IOHIDManagerRegisterDeviceRemovalCallback(manager,removed,NULL);
+            IOHIDManagerScheduleWithRunLoop(manager,CFRunLoopGetMain(),kCFRunLoopCommonModes);
+            NSLog(@"U2Bridge open %x",IOHIDManagerOpen(manager,0));
+        });
+    }
+}
