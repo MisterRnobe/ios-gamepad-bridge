@@ -14,6 +14,11 @@ int main(void) {
     assert(decodePad(b,sizeof b,&s) && s.buttons==0x800001 && s.hat==3);
     assert(s.axes[0]==0 && s.axes[3]==255 && s.triggers[0]==37 && s.triggers[1]==180);
     assert(!decodePad(b,33,&s) && !decodePad(b,35,&s));
+    for (unsigned i=0;i<24;i++) {
+        b[8]=b[9]=b[10]=0;
+        b[8+i/8]=(uint8_t)(1u<<(i%8));
+        assert(decodePad(b,sizeof b,&s) && s.buttons==(1u<<i));
+    }
     b[0]=5;
     assert(!decodePad(b,sizeof b,&s));
 }

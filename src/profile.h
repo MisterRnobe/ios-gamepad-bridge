@@ -31,6 +31,9 @@
 
 @interface U2Profile : NSObject
 @property(nonatomic,weak) GCController *controller;
+@property(nonatomic) uint32_t u2Buttons, u2Seen;
+@property(nonatomic,strong) U2Value *leftThumbstickButton,*rightThumbstickButton;
+@property(nonatomic,strong) U2Value *buttonMenu,*buttonOptions,*buttonHome;
 @property(nonatomic,strong) U2Value *buttonA,*buttonB,*buttonX,*buttonY;
 @property(nonatomic,strong) U2Value *leftShoulder,*rightShoulder,*leftTrigger,*rightTrigger;
 @property(nonatomic,strong) U2Stick *dpad,*leftThumbstick,*rightThumbstick;
@@ -39,6 +42,8 @@
 @implementation U2Profile
 - (instancetype)init {
     if ((self=[super init])) {
+        _leftThumbstickButton=[U2Value new]; _rightThumbstickButton=[U2Value new];
+        _buttonMenu=[U2Value new]; _buttonOptions=[U2Value new]; _buttonHome=[U2Value new];
         _buttonA=[U2Value new]; _buttonB=[U2Value new]; _buttonX=[U2Value new]; _buttonY=[U2Value new];
         _leftShoulder=[U2Value new]; _rightShoulder=[U2Value new];
         _leftTrigger=[U2Value new]; _rightTrigger=[U2Value new];
@@ -51,6 +56,13 @@ static float axis(int v) { return (v-127)/(v>127 ? 128.f : 127.f); }
     static const int x[]={0,1,1,1,0,-1,-1,-1};
     static const int y[]={1,1,0,-1,-1,-1,0,1};
     [_dpad setX:s.hat<8 ? x[s.hat] : 0 y:s.hat<8 ? y[s.hat] : 0];
+    _u2Buttons=s.buttons;
+    _u2Seen|=s.buttons;
+    _buttonOptions.value=!!(s.buttons&(1u<<10));
+    _buttonMenu.value=!!(s.buttons&(1u<<11));
+    _buttonHome.value=!!(s.buttons&(1u<<12));
+    _leftThumbstickButton.value=!!(s.buttons&(1u<<13));
+    _rightThumbstickButton.value=!!(s.buttons&(1u<<14));
     _buttonA.value=!!(s.buttons&1); _buttonB.value=!!(s.buttons&2);
     _buttonX.value=!!(s.buttons&8); _buttonY.value=!!(s.buttons&16);
     _leftShoulder.value=!!(s.buttons&64); _rightShoulder.value=!!(s.buttons&128);

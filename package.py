@@ -9,7 +9,7 @@ info = dict(CFBundleName='PadTest', CFBundleDisplayName='Pad Test', CFBundleIden
             UIRequiresFullScreen=True, LSRequiresIPhoneOS=True, UIStatusBarHidden=True,
             UISupportedInterfaceOrientations=['UIInterfaceOrientation'+d for d in ('LandscapeLeft','LandscapeRight','Portrait')])
 control = b"""Package: local.u2.bridge
-Version: 0.1-3
+Version: 0.1-4
 Name: Gamepad Bridge
 Architecture: iphoneos-arm
 Maintainer: Local <local@localhost>

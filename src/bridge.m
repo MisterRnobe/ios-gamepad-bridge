@@ -45,6 +45,15 @@ static NSArray *controllers(id cls, SEL cmd) {
 static void receive(void *ctx,int32_t err,void *sender,uint32_t type,uint32_t rid,uint8_t *b,CFIndex n) {
     PadState s;
     if (err || type || ctx!=device || rid!=1 || !decodePad(b,n,&s)) return;
+    // Expose full reports only to our local calibration UI on the main run loop.
+    static int diagnostic=-1;
+    if (diagnostic<0) diagnostic=[NSBundle.mainBundle.bundleIdentifier isEqual:@"local.u2.padtest"];
+    if (diagnostic) {
+        @autoreleasepool {
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"U2PadReport"
+                object:[NSData dataWithBytes:b length:n]];
+        }
+    }
     if (pad && !memcmp(last,b,sizeof last)) return;
     BOOL pause=(b[9]&8) && !(last[9]&8);
     memcpy(last,b,sizeof last);
