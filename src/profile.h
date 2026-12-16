@@ -1,7 +1,7 @@
 // Polling interface for SDL and Pad Test. Avoid iOS 10's snapshot dispatch
 // path, which assumes a native controller event queue on non-neutral input.
 @interface U2Value : NSObject
-@property(nonatomic) float value;
+@property(atomic) float value;
 @property(nonatomic,copy) id valueChangedHandler;
 @property(nonatomic,copy) id pressedChangedHandler;
 @end
@@ -31,7 +31,7 @@
 
 @interface U2Profile : NSObject
 @property(nonatomic,weak) GCController *controller;
-@property(nonatomic) uint32_t u2Buttons, u2Seen;
+@property(atomic) uint32_t u2Buttons, u2Seen;
 @property(nonatomic,strong) U2Value *leftThumbstickButton,*rightThumbstickButton;
 @property(nonatomic,strong) U2Value *buttonMenu,*buttonOptions,*buttonHome;
 @property(nonatomic,strong) U2Value *buttonA,*buttonB,*buttonX,*buttonY;
@@ -56,8 +56,8 @@ static float axis(int v) { return (v-127)/(v>127 ? 128.f : 127.f); }
     static const int x[]={0,1,1,1,0,-1,-1,-1};
     static const int y[]={1,1,0,-1,-1,-1,0,1};
     [_dpad setX:s.hat<8 ? x[s.hat] : 0 y:s.hat<8 ? y[s.hat] : 0];
-    _u2Buttons=s.buttons;
-    _u2Seen|=s.buttons;
+    self.u2Buttons=s.buttons;
+    self.u2Seen|=s.buttons;
     _buttonOptions.value=!!(s.buttons&(1u<<10));
     _buttonMenu.value=!!(s.buttons&(1u<<11));
     _buttonHome.value=!!(s.buttons&(1u<<12));

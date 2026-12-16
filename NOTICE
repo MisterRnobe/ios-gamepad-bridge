@@ -1,0 +1,42 @@
+Gamepad Bridge
+
+The original work in this repository is distributed under the MIT license.
+See LICENSE for the full text.
+
+Design reference
+----------------
+Jason Fetters' MFiWrapper was consulted for the architecture of HID input
+and controller discovery. It is an independent GPL project.
+https://github.com/meancoot/MFiWrapper/tree/d4f550e7dbe6da0e55292e1820e84facbfce4c30
+
+Gamepad Bridge uses its own 34-byte report decoder, an Objective-C polling
+profile and an adapter that appends the controller to the native list.
+No MFiWrapper implementation files are included.
+
+SDL mapping
+-----------
+The mapping in src/bridge.m adapts the legacy iOS MFi mapping in SDL's
+src/joystick/SDL_gamepad_db.h and the mapping observed with SDL2. It
+identifies this controller by its name CRC and routes b6 to Start instead
+of Guide. This is a modified mapping. The optional mapping tests link
+against local SDL builds. The package does not include those test programs.
+
+https://github.com/libsdl-org/SDL/tree/release-3.4.22
+
+Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org>
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source distribution.

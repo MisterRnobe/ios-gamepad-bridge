@@ -8,9 +8,9 @@
 @end
 
 static NSString *names(uint32_t mask) {
-    // Tentative Android HID mapping. Keep bit numbers visible for calibration.
-    NSArray *labels=@[@"A",@"B",@"3",@"X",@"Y",@"6",@"LB",@"RB",@"9",@"10",
-                      @"−",@"+",@"Home",@"L3",@"R3",@"16",@"17",@"18",@"19",@"20",@"21",@"22",@"23",@"24"];
+    // Button positions from the tested BLE profile. Unknown bits keep their HID numbers.
+    NSArray *labels=@[@"A",@"B",@"PR",@"X",@"Y",@"PL",@"LB",@"RB",@"9",@"10",
+                      @"−",@"+",@"Home",@"L3",@"R3",@"16",@"L4",@"R4",@"19",@"20",@"21",@"22",@"23",@"24"];
     NSMutableArray *down=[NSMutableArray array];
     for (unsigned i=0;i<24;i++) if (mask&(1u<<i)) [down addObject:labels[i]];
     return down.count ? [down componentsJoinedByString:@" "] : @"—";
@@ -80,7 +80,7 @@ static NSString *names(uint32_t mask) {
     if (data.length!=34) return;
     const uint8_t *b=data.bytes;
     uint32_t mask=b[8]|(b[9]<<8)|(b[10]<<16);
-    if (self.raw!=mask) NSLog(@"pad mask=%06x %@",mask,names(mask));
+    if (self.step>=0 && self.raw!=mask) NSLog(@"pad mask=%06x %@",mask,names(mask));
     if (self.step>=0) {
         self.packets++;
         self.pressed |= mask & ~self.raw;
@@ -116,7 +116,6 @@ static NSString *names(uint32_t mask) {
     GCController *pad=nil;
     for (GCController *c in [GCController controllers])
         if ([c.vendorName isEqual:@"8BitDo Ultimate 2 Wireless"]) { pad=c; break; }
-    static unsigned ticks; if ((++ticks % 300)==0) NSLog(@"Pad Test active %u %@",ticks,pad.vendorName);
     if (pad!=self.current) { self.current=pad; self.seen=0; }
     GCExtendedGamepad *g=pad.extendedGamepad;
     self.titleLabel.text=g ? pad.vendorName : @"Gamepad Bridge";
@@ -145,7 +144,6 @@ static NSString *names(uint32_t mask) {
         if ([(GCControllerButtonInput *)inputs[i] value] > .2f) { self.seen |= 1u<<i; [now appendFormat:@"%@ ",keys[i]]; }
         if (self.seen & (1u<<i)) [history appendFormat:@"%@ ",keys[i]];
     }
-    static NSUInteger reported; if (reported!=self.seen) { reported=self.seen; NSLog(@"Pad Test buttons %@",history); }
     self.values.text=[NSString stringWithFormat:@"GameController  /  Extended Gamepad\n\nНажато   %@\n\nL   %+.2f  %+.2f     R   %+.2f  %+.2f\n\nLT   %.2f        RT   %.2f\n\nПроверено   %@\n\nHID %06X   %@\nВсе HID   %@",
         now.length ? now : @"—",g.leftThumbstick.xAxis.value,g.leftThumbstick.yAxis.value,
         g.rightThumbstick.xAxis.value,g.rightThumbstick.yAxis.value,g.leftTrigger.value,g.rightTrigger.value,history,mask,names(mask),names(seen)];

@@ -20,3 +20,9 @@ static inline bool decodePad(const uint8_t *b, size_t n, PadState *out) {
     };
     return true;
 }
+
+// Start is an edge on button 12. A held button during reconnection
+// establishes a baseline, so it cannot pause a running game by itself.
+static inline bool padPauseEdge(bool connected, uint32_t previous, uint32_t current) {
+    return connected && ((current & ~previous) & (1u << 11)) != 0;
+}

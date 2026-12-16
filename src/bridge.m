@@ -16,8 +16,8 @@ extern void IOHIDDeviceRegisterInputReportCallback(CFTypeRef,uint8_t *,CFIndex,R
 
 @interface U2Controller : GCController
 @property(nonatomic,strong) U2Profile *profile;
-@property(nonatomic) GCControllerPlayerIndex seat;
-@property(nonatomic,copy) void (^pauseBlock)(GCController *);
+@property(atomic) GCControllerPlayerIndex seat;
+@property(atomic,copy) void (^pauseBlock)(GCController *);
 @end
 @implementation U2Controller
 - (NSString *)vendorName { return @"8BitDo Ultimate 2 Wireless"; }
@@ -55,7 +55,7 @@ static void receive(void *ctx,int32_t err,void *sender,uint32_t type,uint32_t ri
         }
     }
     if (pad && !memcmp(last,b,sizeof last)) return;
-    BOOL pause=(b[9]&8) && !(last[9]&8);
+    BOOL pause=padPauseEdge(pad!=nil,pad.profile.u2Buttons,s.buttons);
     memcpy(last,b,sizeof last);
     @autoreleasepool {
         if (!pad) {
@@ -70,7 +70,7 @@ static void receive(void *ctx,int32_t err,void *sender,uint32_t type,uint32_t ri
         if (pause) {
             void (^handler)(GCController *)=pad.pauseBlock;
             if (handler) handler(pad);
-            NSLog(@"U2Bridge pause delivered=%d",handler!=nil);
+            if (!handler) NSLog(@"U2Bridge: missing pause handler");
         }
     }
 }
@@ -87,10 +87,25 @@ static void removed(void *ctx,int32_t err,void *sender,CFTypeRef d) {
     U2Controller *old=pad;
     @synchronized([U2Controller class]) { pad=nil; }
     CFRelease(device); device=NULL;
+    if (old) {
+        old.pauseBlock=nil;
+        [old.profile apply:(PadState){.hat=15,.axes={127,127,127,127}}];
+    }
     if (old) [[NSNotificationCenter defaultCenter] postNotificationName:GCControllerDidDisconnectNotification object:old];
+}
+// All manager callbacks and retry attempts run on the main run loop.
+static void openManager(unsigned attempt) {
+    int32_t result=IOHIDManagerOpen(manager,0);
+    NSLog(@"U2Bridge open %x (attempt %u)",(unsigned)result,attempt);
+    if (result && attempt == 1) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,2*NSEC_PER_SEC),dispatch_get_main_queue(), ^{
+            openManager(2);
+        });
+    }
 }
 __attribute__((constructor)) static void startBridge(void) {
     @autoreleasepool {
+        // Adapted from the SDL mapping database (see NOTICE).
         // Both SDL2 and SDL3 map the legacy MFi pause callback to Guide (b6).
         // Supply the mapping before SDL initializes its environment. Restrict
         // it to the Ultimate 2 name CRC and retain explicit user overrides.
@@ -108,13 +123,13 @@ __attribute__((constructor)) static void startBridge(void) {
         method_setImplementation(method,(IMP)controllers);
         dispatch_async(dispatch_get_main_queue(), ^{
             manager=IOHIDManagerCreate(NULL,0);
-            if (!manager) return;
+            if (!manager) { NSLog(@"U2Bridge: HID manager unavailable"); return; }
             NSDictionary *filter=@{@"VendorID":@0x2dc8,@"ProductID":@0x6012,@"DeviceUsagePage":@1,@"DeviceUsage":@5};
             IOHIDManagerSetDeviceMatching(manager,(__bridge CFDictionaryRef)filter);
             IOHIDManagerRegisterDeviceMatchingCallback(manager,attached,NULL);
             IOHIDManagerRegisterDeviceRemovalCallback(manager,removed,NULL);
             IOHIDManagerScheduleWithRunLoop(manager,CFRunLoopGetMain(),kCFRunLoopCommonModes);
-            NSLog(@"U2Bridge open %x",IOHIDManagerOpen(manager,0));
+            openManager(1);
         });
     }
 }

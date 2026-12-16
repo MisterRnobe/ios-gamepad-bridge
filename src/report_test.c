@@ -19,6 +19,13 @@ int main(void) {
         b[8+i/8]=(uint8_t)(1u<<(i%8));
         assert(decodePad(b,sizeof b,&s) && s.buttons==(1u<<i));
     }
+    assert(!decodePad(NULL,34,&s) && !decodePad(b,34,NULL));
+    const uint32_t start=1u<<11;
+    assert(!padPauseEdge(false,0,start));
+    assert(!padPauseEdge(true,start,start));
+    assert(!padPauseEdge(true,start,0));
+    assert(padPauseEdge(true,1,start|1));
+    assert(!padPauseEdge(true,0,1u<<10));
     b[0]=5;
     assert(!decodePad(b,sizeof b,&s));
 }

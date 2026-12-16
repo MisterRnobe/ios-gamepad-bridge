@@ -1,69 +1,60 @@
-# iPad Gamepad Bridge
+# Gamepad Bridge
 
-Цель — подключить 8BitDo Ultimate 2 Wireless к играм через GameController на iPad 4 с iOS 10.3.4. Проект включает твик U2Bridge и приложение Pad Test.
+Use an **8BitDo Ultimate 2 Wireless** over Bluetooth with two SDL game ports on a jailbroken iPad 4 running iOS 10.3.4. The package contains a GameController adapter and **Pad Test**, a standalone input viewer with a guided button check.
 
-## Проверка
+**Status — experimental.** Version 0.1-5 was tested on hardware. The 0.1-6 release candidate needs another device pass before distribution. See the [release checklist](docs/release.md).
 
-На macOS установите ldid и Xcode с поддержкой armv7 в ~/Downloads/Xcode.app или задайте LEGACY_XCODE. Запустите `./build.sh`. Перенесите `build/pad-probe` на тестовый iPad, подключите геймпад через Bluetooth и запустите утилиту на устройстве. Утилита ждёт подписку до 12 секунд, после успешной подписки слушает 60 секунд. Первые 5 секунд не трогайте геймпад, затем нажмите несколько кнопок. При работе через USB с другими проектами удерживайте эксклюзивный flock на /tmp/ipad4-usb.lock.
+## Compatibility
 
-Коды выхода для стандартного BLE HID (счётчик vendor выводится отдельно): 0 — получены HID-отчёты, 1 — геймпад не найден, 2 — есть устройство, но сервис HID не обнаружен за время проверки, 3 — сервис есть, отчётов нет, 4 — соединение разорвано. При ошибках соединения смотрите сообщения до итоговой строки.
+| Component | Tested configuration |
+| --- | --- |
+| Hardware | iPad3,6, ARMv7, iOS 10.3.4 |
+| Environment | Socket, Cydia Substrate 0.9.6301, Substrate Safe Mode 0.9.6001 |
+| Controller | 8BitDo Ultimate 2 Wireless, Bluetooth LE, VID 2dc8, PID 6012 |
+| THUG2 port | SDL3, `local.thug2.ipad`. Hot connection, gameplay and pause |
+| FlatOut 2 port | SDL2, `local.fo2.ipad4`. Gameplay, pause and analog steering after configuring the game |
 
-## 15 декабря 2026
+The filter in [package.py](package.py) enables the adapter **only for these bundle IDs**. Check your app's Info.plist before building. Other editions can have different IDs. Games, SDKs and controller firmware are separate from this project.
 
-На iPad3,6 в обоих запусках CoreBluetooth нашёл подключённый 8BitDo по 1812. При discoverServices:nil видны только 180A, 180F и 00010203-0405-0607-0809-0A0B0C0D1912. GameController вернул 0 устройств. Код выхода 2.
+### What works
 
-Во втором запуске обнаружена характеристика 00010203-0405-0607-0809-0A0B0C0D2B12 с флагами 0x16 (read, write without response, notify). Назначение не подтверждено.
+The adapter reads one controller through IOHIDManager. It decodes input report 1, presents a polling profile through GameController, and keeps native controllers in the list. SDL's legacy MFi pause button is mapped to Start for this controller. Pad Test loads the adapter directly, so a working tester alone cannot confirm that Substrate loaded it in a game.
 
-В следующих двух запусках подписка прошла успешно. За два окна по 60 секунд получено 0 уведомлений. Время нажатий не подтверждено. Через IOHIDManager видны две записи с именем 8BitDo Ultimate 2 Wireless, VID:PID 2dc8:6012, BluetoothLowEnergy, usage page 1, usage 5. Количество записей не указывает на количество физических устройств.
+### Limits
 
-## Прямой HID
+- Only one matching pad at a time. No vibration or motion controls.
+- Games must poll the controls. The profile implements a subset of Extended Gamepad selectors. Event handlers for individual buttons and axes are not dispatched. Readers can observe adjacent reports across multiple queries.
+- Pad Test displays all 24 button bits. L4, R4, PL and PR have distinct bits on the tested device, but the iOS 10 SDL mapping does not expose them as separate actions. Stick clicks and auxiliary buttons also depend on the SDL version.
+- Other iOS versions, controller modes and hardware are unverified. The package targets 32-bit iOS 10. The adapter uses platform interfaces that can change across OS versions.
 
-Запустите `build/hid-probe` на устройстве с подключённым геймпадом. Фильтр ограничен 2dc8:6012, Game Pad и точным именем. Утилита не захватывает устройство эксклюзивно. За 60 секунд она печатает первые 64 изменения каждого потока и каждое 500-е изменение, а также суммарное число отчётов раз в 5 секунд. Индексы потоков действуют только для одного запуска.
+## Build from source
 
-Коды выхода — 0 при получении отчётов, 1 при ошибке API, 2 при отсутствии геймпада, 3 при отсутствии отчётов от найденного устройства.
+On a Mac, install the host command line tools, Python 3, `ldid`, and an Xcode with an ARMv7 toolchain and iPhoneOS SDK. The tested combination uses Xcode 13.4.1 and SDK 15.5. Keep the legacy Xcode alongside your normal installation.
 
-## 16 декабря 2026
+```sh
+export LEGACY_XCODE="$HOME/Downloads/Xcode.app"
+./build.sh
+```
 
-С точным фильтром активен один поток. Два запуска по 60 секунд дали по 3794 отчёта (~63,2 Гц). В первом наблюдались маски 0x02, 0x00, 0x01. Во втором после исключения служебных байтов получено одно начальное состояние, все оси 127, курки 0, крестовина 15, кнопки отпущены. Порядок A/B/X/Y и направление осей ещё требуют калибровки.
+The build runs host tests, signs the ARMv7 programs with ldid, validates the package and prints its SHA-256. Output is `build/gamepad-bridge.deb`. Neither game checkout is required for this step. To run just the host tests, use `./test.sh` (C decoder everywhere, Objective-C profile on macOS).
 
-Формат по дескриптору и реальным пакетам, смещения от нуля:
-- 0 — ID 1, всего 34 байта с ID
-- 1 — крестовина в младших четырёх битах
-- 2–5 — X/Y/Z/Rz
-- 6–7 — Accelerator/Brake
-- 8–10 — 24 кнопки от младшего бита
-- 11–33 — данные производителя, меняются даже в покое
+## Install and test
 
-Проверка декодера на Mac после сборки: `cc -std=c11 -Wall -Wextra -Werror src/report_test.c -o build/report-test && build/report-test`.
+1. Use a test device with a working jailbreak and Substrate. Close both games. Keep the previous package available for rollback.
+2. Transfer the package to the iPad. From its directory run `dpkg -i gamepad-bridge.deb` as root. Refresh the app list with `uicache` as mobile. Check that the **Pad Test** icon appears.
+3. Pair the controller in Bluetooth settings. Open Pad Test and try both sticks, triggers and the D-pad. The Russian button **Проверить доп. кнопки** starts a 36-second guided check. Release all buttons first, then press and release the indicated control once per step.
+4. Close Pad Test. Start a supported game and press A. Check that + pauses in gameplay. If input is missing, verify the bundle ID and Substrate installation. In a game log, `U2Bridge open 0` means the HID manager opened. `U2Bridge connected` confirms the first valid report.
 
-## Gamepad Bridge 0.1-3
+FlatOut 2 sends both steering inputs to axis X during races. If menu navigation works but the car drives straight, check that the game uses the controller and binds both steering directions to X. Back up the control settings before editing. The package never changes game files. See the [port-specific notes](docs/development-ru.md#pause-и-руль-в-01-5).
 
-`./build.sh` создаёт `build/gamepad-bridge.deb` (iphoneos-arm, iOS 10), библиотеку, Pad Test и отдельную проверку bridge-check. Установка через dpkg -i, после первой установки обновить список приложений через uicache от mobile. Для удаления — dpkg -r local.u2.bridge и обновление списка приложений.
+To remove the package, close the apps, run `dpkg -r local.u2.bridge` as root and refresh the app list again. Relaunch the games. This leaves Substrate and game preferences intact.
 
-Pad Test напрямую загружает U2Bridge и опрашивает GCController.controllers 30 раз в секунду. Выводит текущие кнопки и историю нажатий. Диагностика в tmp/bridge.log контейнера приложения. Ранние версии 0.1-1 и 0.1-2 падали при изменениях входа в GCExtendedGamepadSnapshot на iOS 10.3.4. В 0.1-3 реализован собственный объект профиля для опроса значений SDL. Полноценные обработчики событий профиля, вибрация и калибровка раскладки пока не реализованы.
+## Diagnostics and privacy
 
-Фильтр MobileSubstrate ограничен local.thug2.ipad и local.fo2.ipad4. Библиотека не включена для Safari и системных процессов. Пакет не устанавливает загрузчик и не меняет игровые приложения.
+Pad Test overwrites its container's `tmp/bridge.log` at launch. During calibration it records button masks, report counts and a summary of changed bits. The optional `hid-probe` command prints raw HID data. Review logs before sharing them. Diagnostic binaries and SDL test executables stay outside the package.
 
-## Pad Test 0.1-4
+For optional integration tests and deployment checks see [docs/release.md](docs/release.md). The [development log](docs/development-ru.md) includes the observed report layout and device measurements in Russian.
 
-Экран HID показывает маску 24 кнопок и накопленные нажатия с момента подключения. Цифры в списке соответствуют номерам HID от 1 до 24. Названия L3, R3, Home, + и − пока предварительные. Для записи нажать «Проверить доп. кнопки», вначале отпустить всё, затем по очереди нажимать и отпускать кнопки по подсказкам. Home нажать коротко. Всего 12 интервалов по три секунды.
+## License and credits
 
-В tmp/bridge.log строка calibration содержит количество отчётов, маску новых нажатий и побитовое ИЛИ изменений 34 байт за интервал. Сравнивать с первым интервалом покоя. Шум датчиков и движение стиков сами по себе не подтверждают работу кнопки. Если packets=0, интервал невалиден. Уведомления о сырых отчётах ограничены Pad Test.
-
-## Загрузка в играх на iPad 4
-
-На тестовом устройстве с [Socket](https://socket-jb.app/) и iOS 10.3.4 установлены Cydia Substrate 0.9.6301 и Substrate Safe Mode 0.9.6001 из [репозитория Saurik](https://apt.saurik.com/). Пакет моста 0.1-4 уже содержал фильтр для обеих игр. Для проверки достаточно заново открыть игру. Pad Test загружает библиотеку самостоятельно и поэтому сам по себе не проверяет работу Substrate.
-
-На неизменённой сборке THUG2 проверены запуск и строка `U2Bridge open 0` в tmp/thug2-engine.log. Это успешное открытие IOHIDManager. 16 декабря 2026 года проверено горячее подключение 8BitDo через две минуты после запуска THUG2. SDL назначила геймпад первому игроку (`Added player 1: 8BitDo Ultimate 2 Wireless`), пользователь подтвердил управление. При повторной проверке ожидаются следующие события:
-
-- `U2Bridge connected 8BitDo Ultimate 2 Wireless` после получения первого отчёта.
-- `Detected controller` с именем 8BitDo после регистрации в SDL.
-- Реакция меню на крестовину и кнопку A. Виртуальный контроллер iPad Touch регистрируется отдельно.
-
-В FlatOut 2 проверять после старта игры из панели запуска, когда начинает работать SDL2. Дополнительные кнопки, видимые в Pad Test, могут не поддерживаться стандартной раскладкой SDL на iOS 10.
-
-## Pause и руль в 0.1-5
-
-В обеих используемых сборках SDL старый профиль MFi связывает кнопку b6 с Guide. Мост до инициализации SDL добавляет привязку Start для GUID 05006042ac050000010000004f066d01. Проверка — после ./build.sh запустить bash map-test.sh из корня проекта с локальными сборками игр. На iPad распаковать build/maps.tgz во временный каталог, запустить map2 и map3 рядом с U2Bridge.dylib. Оба теста должны вывести start:b6 и завершиться с кодом 0. Это проверка раскладки, не симуляция нажатия.
-
-Для FlatOut 2 при включённом DirectInput порт направляет и крестовину, и левый стик на ось X в гонке. В iPad-сборке отсутствует шаг установки раскладки из port/FlatOut 2.sh. В gamedata/Savegame/options.cfg нужны Controller=1 и ControllerGuid="444956444950000000000000028e045e" в Settings.Control. В am<GUID>.dat действия 12 и 13 должны использовать ось X с диапазонами от 0 до −10000 и от 0 до 10000 (см. port/pad). На тестовом iPad исправлены только эти две записи и выбор контроллера с предварительным резервным копированием. Сам твик файлы игры не меняет.
+Original code is available under the [MIT license](LICENSE). [MFiWrapper](https://github.com/meancoot/MFiWrapper) was an architectural reference. The adapter implements its own HID decoding and polling profile. The modified SDL mapping and its license are documented in [NOTICE](NOTICE).

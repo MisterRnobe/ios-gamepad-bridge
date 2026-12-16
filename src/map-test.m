@@ -6,6 +6,7 @@
 #include <SDL2/SDL.h>
 #endif
 #include <stdio.h>
+#include <string.h>
 int main(void) {
     SDL_SetMainReady();
     const char *guid="05006042ac050000010000004f066d01";
@@ -17,5 +18,8 @@ int main(void) {
     char *m=SDL_GameControllerMappingForGUID(SDL_JoystickGetGUIDFromString(guid));
 #endif
     puts(m?m:"missing");
-    return !m || !strstr(m,"start:b6,") || strstr(m,"guide:b6,");
+    int failed=!m || !strstr(m,"start:b6,") || strstr(m,"guide:b6,");
+    SDL_free(m);
+    SDL_Quit();
+    return failed;
 }
