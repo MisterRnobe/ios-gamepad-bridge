@@ -27,6 +27,8 @@ The adapter reads one controller through IOHIDManager. It decodes input report 1
 - Pad Test displays all 24 button bits. L4, R4, PL and PR have distinct bits on the tested device, but the iOS 10 SDL mapping does not expose them as separate actions. Stick clicks and auxiliary buttons also depend on the SDL version.
 - Other iOS versions, controller modes and hardware are unverified. The package targets 32-bit iOS 10. The adapter uses platform interfaces that can change across OS versions.
 
+Download the experimental [0.1-6 package and checksums](https://github.com/MisterRnobe/ios-gamepad-bridge/releases/tag/v0.1-6). Report problems in [GitHub Issues](https://github.com/MisterRnobe/ios-gamepad-bridge/issues).
+
 ## Build from source
 
 On a Mac, install the host command line tools, Python 3, `ldid`, and an Xcode with an ARMv7 toolchain and iPhoneOS SDK. The tested combination uses Xcode 13.4.1 and SDK 15.5. Keep the legacy Xcode alongside your normal installation.

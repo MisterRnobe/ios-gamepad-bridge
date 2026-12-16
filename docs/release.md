@@ -8,14 +8,16 @@ This revision keeps the existing package ID for upgrades from 0.1-5. It declares
 
 The upgrade from 0.1-5 passed on iPad3,6 with iOS 10.3.4 and MobileSubstrate 0.9.6301. Installed files matched the package. Pad Test opened the HID device on its first attempt, and the tester reported a successful manual check. Both SDL mapping probes resolved button 6 to Start. The individual gameplay and reconnect scenarios below still need separate confirmation.
 
-Tested package SHA-256 `5a18973023b45a1a2e6c069d03a4550e456711874d4cc93d3851a724e801474c`.
+The distribution package updates only the maintainer and homepage metadata. Its data archive matches the device build byte for byte. See the release assets for the distribution checksum.
+
+Original device package SHA-256 `5a18973023b45a1a2e6c069d03a4550e456711874d4cc93d3851a724e801474c`.
 
 ## Build and inspect
 
 - [ ] Export the intended commit to an empty directory and run `./build.sh`. Record the commit, Xcode, SDK, ldid, Python and output SHA-256.
 - [ ] Preserve the package, rebuild, and compare the two files with `cmp`. Byte equality is expected for the same build tools and inputs. It has not been established across toolchain versions.
 - [ ] Inspect `ar t build/gamepad-bridge.deb` and `ar p build/gamepad-bridge.deb data.tar.gz | tar -tzf -`. Only Pad Test, its Info.plist and notices, and the adapter and its two-game filter belong in the payload.
-- [ ] Confirm package maintainer contact, identifiers, display name, license, third-party notices and Git author metadata before making a repository public. Replace the reserved example.invalid address for distribution.
+- [ ] Confirm package maintainer contact, identifiers, display name, license, third-party notices and Git author metadata before making a repository public. Use GitHub Issues for support.
 
 ## Optional SDL integration tests
 

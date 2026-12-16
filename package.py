@@ -12,7 +12,8 @@ control = b"""Package: local.u2.bridge
 Version: 0.1-6
 Name: Gamepad Bridge
 Architecture: iphoneos-arm
-Maintainer: Gamepad Bridge contributors <gamepad-bridge@example.invalid>
+Maintainer: MisterRnobe <23142587+MisterRnobe@users.noreply.github.com>
+Homepage: https://github.com/MisterRnobe/ios-gamepad-bridge
 Section: Tweaks
 Description: 8BitDo Ultimate 2 Wireless bridge and Pad Test for iOS 10
 Depends: firmware (>= 10.0), firmware (<< 11.0), mobilesubstrate
