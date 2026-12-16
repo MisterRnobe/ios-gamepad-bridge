@@ -67,7 +67,11 @@ static void receive(void *ctx,int32_t err,void *sender,uint32_t type,uint32_t ri
             NSLog(@"U2Bridge connected %@",c.vendorName);
             [[NSNotificationCenter defaultCenter] postNotificationName:GCControllerDidConnectNotification object:c];
         } else [pad.profile apply:s];
-        if (pause && pad.pauseBlock) pad.pauseBlock(pad);
+        if (pause) {
+            void (^handler)(GCController *)=pad.pauseBlock;
+            if (handler) handler(pad);
+            NSLog(@"U2Bridge pause delivered=%d",handler!=nil);
+        }
     }
 }
 static void attached(void *ctx,int32_t err,void *sender,CFTypeRef d) {
@@ -87,6 +91,17 @@ static void removed(void *ctx,int32_t err,void *sender,CFTypeRef d) {
 }
 __attribute__((constructor)) static void startBridge(void) {
     @autoreleasepool {
+        // Both SDL2 and SDL3 map the legacy MFi pause callback to Guide (b6).
+        // Supply the mapping before SDL initializes its environment. Restrict
+        // it to the Ultimate 2 name CRC and retain explicit user overrides.
+        const char *key="SDL_GAMECONTROLLERCONFIG";
+        const char *old=getenv(key);
+        NSString *mapping=@"05006042ac050000010000004f066d01,*,a:b0,b:b1,x:b2,y:b3,"
+            "leftshoulder:b4,rightshoulder:b5,start:b6,dpup:h0.1,dpright:h0.2,"
+            "dpdown:h0.4,dpleft:h0.8,leftx:a0,lefty:a1,lefttrigger:a2,"
+            "rightx:a3,righty:a4,righttrigger:a5,platform:iOS,";
+        if (old && *old) mapping=[mapping stringByAppendingFormat:@"\n%s",old];
+        if (setenv(key,mapping.UTF8String,1)) NSLog(@"U2Bridge SDL mapping failed");
         Method method=class_getClassMethod([GCController class],@selector(controllers));
         if (!method) return;
         original=(void *)method_getImplementation(method);
