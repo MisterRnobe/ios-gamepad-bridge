@@ -2,7 +2,7 @@
 
 Use an **8BitDo Ultimate 2 Wireless** over Bluetooth with two SDL game ports on a jailbroken iPad 4 running iOS 10.3.4. The package contains a GameController adapter and **Pad Test**, a standalone input viewer with a guided button check.
 
-**Status — experimental.** Version 0.1-5 was tested on hardware. The 0.1-6 release candidate needs another device pass before distribution. See the [release checklist](docs/release.md).
+**Status — experimental.** The 0.1-6 release candidate passed a manual smoke test on an iPad 4 running iOS 10.3.4 after an upgrade from 0.1-5. See the [release checklist](docs/release.md).
 
 ## Compatibility
 

@@ -4,6 +4,12 @@
 
 This revision keeps the existing package ID for upgrades from 0.1-5. It declares the firmware range and Substrate dependency, includes license notices and checksums, and removes packaging timestamps. The bridge retries a failed HID open once after two seconds, clears controls on disconnect and ignores a held Start on the first report. Pad Test shows names for the four extra inputs and limits button logging to calibration.
 
+### Device check on 2026-12-16
+
+The upgrade from 0.1-5 passed on iPad3,6 with iOS 10.3.4 and MobileSubstrate 0.9.6301. Installed files matched the package. Pad Test opened the HID device on its first attempt, and the tester reported a successful manual check. Both SDL mapping probes resolved button 6 to Start. The individual gameplay and reconnect scenarios below still need separate confirmation.
+
+Tested package SHA-256 `5a18973023b45a1a2e6c069d03a4550e456711874d4cc93d3851a724e801474c`.
+
 ## Build and inspect
 
 - [ ] Export the intended commit to an empty directory and run `./build.sh`. Record the commit, Xcode, SDK, ldid, Python and output SHA-256.
